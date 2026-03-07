@@ -1,0 +1,24 @@
+model = "gpt-5.4"
+model_reasoning_effort = "medium"
+personality = "pragmatic"
+
+approval_policy = "on-request"
+sandbox_mode = "workspace-write"
+
+project_root_markers = [".git", "package.json"]
+
+[sandbox_workspace_write]
+network_access = false
+writable_roots = ["./src", "./public", "./.vscode", "./.agents", "./.codex"]
+
+[profiles.feature]
+approval_policy = "on-request"
+sandbox_mode = "workspace-write"
+
+[profiles.verify]
+approval_policy = "never"
+sandbox_mode = "workspace-write"
+
+[features]
+unified_exec = true
+apply_patch_freeform = true
