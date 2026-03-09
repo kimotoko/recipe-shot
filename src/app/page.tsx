@@ -1,65 +1,171 @@
-import Image from "next/image";
+﻿"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { Container, Paper, Stack, Typography } from "@mui/material";
+import {
+  parseVisionRecipeResponse,
+  toRecipeExtractionFromVision,
+} from "@/lib/recipe/visionParser";
+import {
+  getRecipeExtractions,
+  saveRecipeExtractions,
+} from "@/lib/storage/extractionsStorage";
+import { BottomFixedAction } from "@/components/BottomFixedAction";
+import { FlowSteps } from "@/components/FlowSteps";
+import { FullScreenLoading } from "@/components/FullScreenLoading";
+import { ImageUploadArea } from "@/components/ImageUploadArea";
+import { InlineMessage } from "@/components/InlineMessage";
+
+const MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024;
+const MAX_IMAGE_COUNT = 3;
 
 export default function Home() {
+  const router = useRouter();
+  const [imageFiles, setImageFiles] = useState<File[]>([]);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const previews = useMemo(
+    () =>
+      imageFiles.map((file) => ({
+        name: file.name,
+        url: URL.createObjectURL(file),
+      })),
+    [imageFiles],
+  );
+
+  useEffect(() => {
+    return () => {
+      previews.forEach((preview) => URL.revokeObjectURL(preview.url));
+    };
+  }, [previews]);
+
+  const handleAddFiles = (newFiles: File[]) => {
+    if (newFiles.length === 0) {
+      return;
+    }
+
+    if (newFiles.some((file) => file.size > MAX_IMAGE_SIZE_BYTES)) {
+      setErrorMessage("画像サイズは5MB以下にしてください");
+      return;
+    }
+
+    const remaining = MAX_IMAGE_COUNT - imageFiles.length;
+    if (remaining <= 0) {
+      setErrorMessage("画像は最大3枚まで選択できます");
+      return;
+    }
+
+    const filesToAdd = newFiles.slice(0, remaining);
+    setImageFiles((prev) => [...prev, ...filesToAdd]);
+
+    if (newFiles.length > remaining) {
+      setErrorMessage("画像は最大3枚まで選択できます");
+      return;
+    }
+
+    setErrorMessage(null);
+  };
+
+  const handleRemoveFile = (indexToRemove: number) => {
+    setImageFiles((prev) => prev.filter((_, index) => index !== indexToRemove));
+    setErrorMessage(null);
+  };
+
+  const handleAnalyzeClick = async () => {
+    if (imageFiles.length === 0 || isSubmitting) {
+      return;
+    }
+
+    setIsSubmitting(true);
+    setErrorMessage(null);
+
+    try {
+      const formData = new FormData();
+      imageFiles.forEach((file) => {
+        formData.append("images[]", file);
+      });
+
+      const response = await fetch("/api/analyze-recipe", {
+        method: "POST",
+        body: formData,
+      });
+      const result: unknown = await response.json();
+
+      if (!response.ok) {
+        const message =
+          typeof result === "object" &&
+          result !== null &&
+          "error" in result &&
+          typeof (result as { error?: unknown }).error === "string"
+            ? (result as { error: string }).error
+            : "解析に失敗しました。";
+        throw new Error(message);
+      }
+
+      const normalized = parseVisionRecipeResponse(result);
+      const extraction = toRecipeExtractionFromVision(normalized);
+      saveRecipeExtractions([extraction, ...getRecipeExtractions()]);
+      router.push(`/edit/${extraction.id}`);
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error
+          ? error.message
+          : "解析に失敗しました。しばらくしてから再試行してください。",
+      );
+      setIsSubmitting(false);
+    }
+  };
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+    <>
+      <Container
+        maxWidth="sm"
+        sx={{
+          py: { xs: 2, sm: 6 },
+          pb: { xs: "calc(104px + env(safe-area-inset-bottom))", sm: 6 },
+        }}
+      >
+        <Stack spacing={1.5}>
+          <FlowSteps activeStep={0} />
+
+          <Paper elevation={1} sx={{ p: 2.5, borderRadius: 3 }}>
+            <Stack spacing={2}>
+              <Typography variant="h5" component="h1" fontWeight={700}>
+                レシピショット
+              </Typography>
+              <Typography variant="body2" color="text.secondary">
+                レシピ画像を読み取って買い物リストを作成
+              </Typography>
+
+              <ImageUploadArea
+                previews={previews}
+                maxFiles={MAX_IMAGE_COUNT}
+                disabled={isSubmitting}
+                onAddFiles={handleAddFiles}
+                onRemoveFile={handleRemoveFile}
+              />
+
+              <Typography variant="body2" color="text.secondary">
+                {imageFiles.length > 0
+                  ? `${imageFiles.length} / 3 枚アップロード済み`
+                  : "同じレシピの続きの画像を追加できます"}
+              </Typography>
+
+              <InlineMessage message={errorMessage} />
+            </Stack>
+          </Paper>
+        </Stack>
+      </Container>
+
+      <BottomFixedAction
+        label={isSubmitting ? "読み取り中..." : "材料を読み取る"}
+        onClick={handleAnalyzeClick}
+        disabled={imageFiles.length === 0 || isSubmitting}
+      />
+
+      <FullScreenLoading open={isSubmitting} message="レシピを解析しています..." />
+    </>
   );
 }
