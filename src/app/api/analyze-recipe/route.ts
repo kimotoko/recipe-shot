@@ -9,7 +9,11 @@ export const runtime = "nodejs";
 const DAILY_LIMIT = 3;
 const MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024;
 const MAX_IMAGE_COUNT = 3;
+const ALLOWED_IMAGE_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 const rateLimitStore = new Map<string, { count: number; date: string }>();
+
+const jsonError = (message: string, status: number) =>
+  NextResponse.json({ error: message }, { status });
 
 const VISION_SYSTEM_PROMPT = [
   "あなたは、レシピ画像から買い物リスト作成に必要な情報だけを抽出するアシスタントです。",
@@ -136,6 +140,11 @@ const getClientIp = (request: Request): string => {
   return requestWithIp.ip ?? "unknown";
 };
 
+const isMultipartFormData = (request: Request): boolean => {
+  const contentType = request.headers.get("content-type")?.toLowerCase() ?? "";
+  return contentType.includes("multipart/form-data");
+};
+
 const isRateLimited = (ip: string): boolean => {
   const today = new Date().toISOString().slice(0, 10);
   const current = rateLimitStore.get(ip);
@@ -212,52 +221,42 @@ const analyzeWithVision = async (images: File[]): Promise<VisionRecipeResponse> 
 
 export async function POST(request: Request) {
   try {
-    const ip = getClientIp(request);
-    if (isRateLimited(ip)) {
-      return NextResponse.json(
-        { error: "本日の解析回数の上限（3回）に達しました。明日またお試しください。" },
-        { status: 429 },
-      );
+    if (!isMultipartFormData(request)) {
+      return jsonError("不正なリクエスト形式です", 400);
     }
 
     const images = await getImagesFromForm(request);
     if (images.length === 0) {
-      return NextResponse.json({ error: "画像ファイルを選択してください。" }, { status: 400 });
+      return jsonError("画像ファイルを選択してください。", 400);
     }
     if (images.length > MAX_IMAGE_COUNT) {
-      return NextResponse.json(
-        { error: "画像は最大3枚まで選択できます" },
-        { status: 400 },
-      );
+      return jsonError("画像は最大3枚まで選択できます", 400);
     }
     if (images.some((image) => image.size > MAX_IMAGE_SIZE_BYTES)) {
-      return NextResponse.json(
-        { error: "画像サイズは5MB以下にしてください" },
-        { status: 400 },
-      );
+      return jsonError("画像サイズは5MB以下にしてください", 400);
+    }
+    if (images.some((image) => !ALLOWED_IMAGE_MIME_TYPES.has(image.type))) {
+      return jsonError("JPEG / PNG / WebP の画像のみアップロードできます", 400);
+    }
+
+    const ip = getClientIp(request);
+    if (isRateLimited(ip)) {
+      return jsonError("本日の解析回数の上限（3回）に達しました。明日またお試しください。", 429);
     }
 
     if (process.env.USE_REAL_VISION !== "true") {
-      console.log("[analyze-recipe] response(dummy):", DUMMY_RESULT);
       return NextResponse.json(DUMMY_RESULT, { status: 200 });
     }
 
     const analyzed = await analyzeWithVision(images);
-    console.log("[analyze-recipe] response(vision):", analyzed);
     return NextResponse.json(analyzed, { status: 200 });
   } catch (error) {
     if (error instanceof Error && error.message === "missing_api_key") {
       console.error("[analyze-recipe] error(missing_api_key)");
-      return NextResponse.json(
-        { error: "OPENAI_API_KEY が設定されていません。" },
-        { status: 500 },
-      );
+      return jsonError("OPENAI_API_KEY が設定されていません。", 500);
     }
 
     console.error("[analyze-recipe] error:", error);
-    return NextResponse.json(
-      { error: "画像解析に失敗しました。時間をおいて再試行してください。" },
-      { status: 500 },
-    );
+    return jsonError("画像解析に失敗しました。時間をおいて再試行してください。", 500);
   }
 }

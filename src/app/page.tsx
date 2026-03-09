@@ -19,6 +19,11 @@ import { InlineMessage } from "@/components/InlineMessage";
 
 const MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024;
 const MAX_IMAGE_COUNT = 3;
+const ALLOWED_IMAGE_MIME_TYPES = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+]);
 
 export default function Home() {
   const router = useRouter();
@@ -43,6 +48,11 @@ export default function Home() {
 
   const handleAddFiles = (newFiles: File[]) => {
     if (newFiles.length === 0) {
+      return;
+    }
+
+    if (newFiles.some((file) => !ALLOWED_IMAGE_MIME_TYPES.has(file.type))) {
+      setErrorMessage("JPEG / PNG / WebP の画像のみアップロードできます");
       return;
     }
 
@@ -147,10 +157,19 @@ export default function Home() {
                 onRemoveFile={handleRemoveFile}
               />
 
+              <Typography
+                variant="caption"
+                color="text.secondary"
+                sx={{ lineHeight: 1.6 }}
+              >
+                ※AIによる解析のため、結果が正確でない場合があります
+                <br />
+                ※解析は1日3回まで利用できます
+              </Typography>
+
               <Typography variant="body2" color="text.secondary">
-                {imageFiles.length > 0
-                  ? `${imageFiles.length} / 3 枚アップロード済み`
-                  : "同じレシピの続きの画像を追加できます"}
+                {imageFiles.length > 0 &&
+                  `${imageFiles.length} / 3 枚アップロード済み`}
               </Typography>
 
               <InlineMessage message={errorMessage} />
@@ -165,7 +184,10 @@ export default function Home() {
         disabled={imageFiles.length === 0 || isSubmitting}
       />
 
-      <FullScreenLoading open={isSubmitting} message="レシピを解析しています..." />
+      <FullScreenLoading
+        open={isSubmitting}
+        message="レシピを解析しています..."
+      />
     </>
   );
 }

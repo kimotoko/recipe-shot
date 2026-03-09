@@ -71,7 +71,7 @@ export function ImageUploadArea({
             レシピ画像をアップロード
           </Typography>
           <Typography variant="caption" color="text.secondary">
-            1つのレシピにつき最大{maxFiles}枚まで
+            材料が載っている画像をアップロードしてください
           </Typography>
         </Box>
       </Box>
@@ -80,10 +80,16 @@ export function ImageUploadArea({
         {selectedCount} / {maxFiles} 枚選択中
       </Typography>
       <Typography variant="caption" color="text.secondary">
-        同じレシピの続きの画像を追加できます。スクリーンショットでもOK
+        1つのレシピにつき最大{maxFiles}枚まで
       </Typography>
 
-      <Box sx={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 1 }}>
+      <Box
+        sx={{
+          display: "grid",
+          gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+          gap: 1,
+        }}
+      >
         {previews.map((preview, index) => (
           <Box
             key={`${preview.name}-${index}`}
@@ -97,7 +103,13 @@ export function ImageUploadArea({
               bgcolor: "background.paper",
             }}
           >
-            <Image src={preview.url} alt={preview.name} fill unoptimized style={{ objectFit: "cover" }} />
+            <Image
+              src={preview.url}
+              alt={preview.name}
+              fill
+              unoptimized
+              style={{ objectFit: "cover" }}
+            />
             <IconButton
               size="small"
               disabled={disabled}
