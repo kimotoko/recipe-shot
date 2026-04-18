@@ -11,11 +11,13 @@ import {
   getRecipeExtractions,
   saveRecipeExtractions,
 } from "@/lib/storage/extractionsStorage";
+import { AuthStatus } from "@/components/AuthStatus";
 import { BottomFixedAction } from "@/components/BottomFixedAction";
 import { FlowSteps } from "@/components/FlowSteps";
 import { FullScreenLoading } from "@/components/FullScreenLoading";
 import { ImageUploadArea } from "@/components/ImageUploadArea";
 import { InlineMessage } from "@/components/InlineMessage";
+import { SavedShoppingListsPanel } from "@/components/SavedShoppingListsPanel";
 
 const MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024;
 const MAX_IMAGE_COUNT = 3;
@@ -138,6 +140,8 @@ export default function Home() {
         }}
       >
         <Stack spacing={1.5}>
+          <AuthStatus />
+          <SavedShoppingListsPanel />
           <FlowSteps activeStep={0} />
 
           <Paper elevation={1} sx={{ p: 2.5, borderRadius: 3 }}>
