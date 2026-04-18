@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
+import { updateSupabaseSession } from "@/lib/supabase/middleware";
 
 const unauthorizedResponse = () =>
   new NextResponse("Authentication required", {
@@ -9,7 +10,9 @@ const unauthorizedResponse = () =>
     },
   });
 
-const parseBasicAuth = (authorization: string): { user: string; pass: string } | null => {
+const parseBasicAuth = (
+  authorization: string,
+): { user: string; pass: string } | null => {
   if (!authorization.startsWith("Basic ")) {
     return null;
   }
@@ -35,7 +38,7 @@ const parseBasicAuth = (authorization: string): { user: string; pass: string } |
   }
 };
 
-export function middleware(request: NextRequest) {
+export async function middleware(request: NextRequest) {
   const expectedUser = process.env.BASIC_AUTH_USER;
   const expectedPass = process.env.BASIC_AUTH_PASS;
 
@@ -57,7 +60,7 @@ export function middleware(request: NextRequest) {
     return unauthorizedResponse();
   }
 
-  return NextResponse.next();
+  return updateSupabaseSession(request);
 }
 
 export const config = {

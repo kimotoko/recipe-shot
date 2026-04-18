@@ -1,4 +1,5 @@
-﻿import type { Metadata } from "next";
+import type { Metadata } from "next";
+import { getCurrentUser } from "@/lib/supabase/auth";
 import "./globals.css";
 import { Providers } from "./providers";
 
@@ -7,15 +8,17 @@ export const metadata: Metadata = {
   description: "レシピ画像を読み取って買い物リストを作成",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const initialUser = await getCurrentUser();
+
   return (
     <html lang="ja">
       <body className="antialiased">
-        <Providers>{children}</Providers>
+        <Providers initialUser={initialUser}>{children}</Providers>
       </body>
     </html>
   );

@@ -1,6 +1,8 @@
 "use client";
 
 import { CssBaseline, ThemeProvider, createTheme } from "@mui/material";
+import { AuthProvider } from "@/components/AuthProvider";
+import type { AuthUserSummary } from "@/types/auth";
 
 const theme = createTheme({
   palette: {
@@ -67,11 +69,19 @@ const theme = createTheme({
   },
 });
 
-export function Providers({ children }: { children: React.ReactNode }) {
+export function Providers({
+  children,
+  initialUser,
+}: {
+  children: React.ReactNode;
+  initialUser: AuthUserSummary | null;
+}) {
   return (
-    <ThemeProvider theme={theme}>
-      <CssBaseline />
-      {children}
-    </ThemeProvider>
+    <AuthProvider initialUser={initialUser}>
+      <ThemeProvider theme={theme}>
+        <CssBaseline />
+        {children}
+      </ThemeProvider>
+    </AuthProvider>
   );
 }
